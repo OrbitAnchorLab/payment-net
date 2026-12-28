@@ -78,9 +78,10 @@ def asset(row):
     )
 
 
-def analyze(data, muxed=False):
+def analyze(data, muxed=False, gross=False):
     rows = records(data)
     flows = {}
+    gross_flows = {}
     skipped = 0
     for row in unique(rows):
         if row["type"] == "payment" and type(row["transaction_successful"]) is not bool:
@@ -90,17 +91,27 @@ def analyze(data, muxed=False):
             continue
         key = asset(row)
         balances = flows.setdefault(key, {})
+        gross_accounts = gross_flows.setdefault(key, {}) if gross else None
         amount = units(row["amount"])
         for account, sign in zip(participants(row, muxed), (-1, 1), strict=True):
             balances[account] = balances.get(account, 0) + sign * amount
-    return {"flows": flows, "skipped": skipped}
+            if gross:
+                totals = gross_accounts.setdefault(
+                    account, {"incoming": 0, "outgoing": 0}
+                )
+                totals["outgoing" if sign < 0 else "incoming"] += amount
+    result = {"flows": flows, "skipped": skipped}
+    if gross:
+        result["gross"] = gross_flows
+    return result
 
 
-def statement(data, account, muxed=False):
+def statement(data, account, muxed=False, gross=False):
     """Return payment deltas for one exact identifier within the supplied window."""
     if not isinstance(account, str) or not account.strip():
         raise ValueError("expected an account identifier")
     assets = {}
+    gross_assets = {}
     entries = []
     for row in unique(records(data)):
         if row["type"] != "payment":
@@ -116,6 +127,14 @@ def statement(data, account, muxed=False):
         amount = units(row["amount"])
         delta = amount * ((recipient == account) - (sender == account))
         assets[key] = assets.get(key, 0) + delta
+        if gross:
+            totals = gross_assets.setdefault(
+                key, {"incoming": 0, "outgoing": 0}
+            )
+            if sender == account:
+                totals["outgoing"] += amount
+            if recipient == account:
+                totals["incoming"] += amount
         entries.append(
             {
                 "id": row.get("id"),
@@ -124,7 +143,10 @@ def statement(data, account, muxed=False):
                 "counterparty": sender if recipient == account else recipient,
             }
         )
-    return {"account": account, "net": assets, "entries": entries}
+    result = {"account": account, "net": assets, "entries": entries}
+    if gross:
+        result["gross"] = gross_assets
+    return result
 
 
 def fetch(url):
@@ -155,6 +177,11 @@ def main():
         help="separate muxed account identifiers when present",
     )
     parser.add_argument(
+        "--gross",
+        action="store_true",
+        help="include incoming and outgoing totals alongside net flows",
+    )
+    parser.add_argument(
         "--pages",
         type=int,
         default=None,
@@ -181,9 +208,9 @@ def main():
             else json.load(sys.stdin)
         )
         result = (
-            statement(data, args.account, args.muxed)
+            statement(data, args.account, args.muxed, args.gross)
             if args.account is not None
-            else analyze(data, muxed=args.muxed)
+            else analyze(data, muxed=args.muxed, gross=args.gross)
         )
 
         output = json.dumps(result, indent=2, sort_keys=True)

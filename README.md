@@ -95,6 +95,42 @@ An anchor receiving payments for two customers through account B can separate th
 
 Only successful direct payments enter the totals. The skipped count includes other operation types and failed direct payments present in the input. Path payments, account creation, contract events and transaction fees are outside the calculation. A net flow does not establish an ending balance.
 
+## Add gross inflow and outflow totals
+
+Use `--gross` to add incoming and outgoing amounts beside the signed net flows. The totals use the same asset issuer and account/muxed-identifier keys as `flows`. A self-transfer counts once as incoming and once as outgoing, so it increases gross activity but leaves net unchanged. Failed transfers remain excluded.
+
+```sh
+python3 report.py --gross --muxed < gross.json
+```
+
+In the synthetic sample, A and B exchange equal XLM amounts and B also self-transfers. Their net XLM flows are zero despite gross movement of 50,000,000 units for A and 62,500,000 for B. The failed transfer is skipped. The two USD issuers remain separate, and B's muxed IDs M1 and M2 are reported independently. For each account and asset, incoming minus outgoing equals net.
+
+```json
+{
+  "flows": {
+    "USD:ISSUER1": {"A": -30000000, "M1": 10000000, "M2": 20000000},
+    "USD:ISSUER2": {"A": -30000000, "M1": 30000000},
+    "XLM": {"A": 0, "B": 0}
+  },
+  "gross": {
+    "USD:ISSUER1": {
+      "A": {"incoming": 0, "outgoing": 30000000},
+      "M1": {"incoming": 10000000, "outgoing": 0},
+      "M2": {"incoming": 20000000, "outgoing": 0}
+    },
+    "USD:ISSUER2": {
+      "A": {"incoming": 0, "outgoing": 30000000},
+      "M1": {"incoming": 30000000, "outgoing": 0}
+    },
+    "XLM": {
+      "A": {"incoming": 50000000, "outgoing": 50000000},
+      "B": {"incoming": 62500000, "outgoing": 62500000}
+    }
+  },
+  "skipped": 1
+}
+```
+
 ## Read Stellar Testnet
 
 ```sh

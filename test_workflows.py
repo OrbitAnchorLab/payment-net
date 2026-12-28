@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 import report
+from stellar_payment_net import statement
 
 
 class WorkflowTests(unittest.TestCase):
@@ -93,3 +94,42 @@ class WorkflowTests(unittest.TestCase):
         )
         self.rows.append(dict(self.rows[0], asset_issuer="B"))
         self.assertEqual(set(report.analyze(self.data)["flows"]), {"USD:A", "USD:B"})
+
+    def test_gross_totals_reconcile_and_preserve_identifiers(self):
+        self.data = json.loads(Path("gross.json").read_text())
+        self.rows = self.data["_embedded"]["records"]
+
+        default = report.analyze(self.data, muxed=True)
+        self.assertNotIn("gross", default)
+
+        result = json.loads(self.cli("--gross", "--muxed").stdout)
+        self.assertEqual(result["skipped"], 1)
+        self.assertEqual(
+            set(result["flows"]), {"XLM", "USD:ISSUER1", "USD:ISSUER2"}
+        )
+        self.assertEqual(result["flows"]["XLM"], {"A": 0, "B": 0})
+        self.assertEqual(
+            result["gross"]["XLM"],
+            {
+                "A": {"incoming": 50_000_000, "outgoing": 50_000_000},
+                "B": {"incoming": 62_500_000, "outgoing": 62_500_000},
+            },
+        )
+        self.assertEqual(result["gross"]["USD:ISSUER1"]["M1"]["incoming"], 10_000_000)
+        self.assertEqual(result["gross"]["USD:ISSUER1"]["M2"]["incoming"], 20_000_000)
+        self.assertEqual(result["gross"]["USD:ISSUER2"]["M1"]["incoming"], 30_000_000)
+        for key, accounts in result["gross"].items():
+            for account, totals in accounts.items():
+                self.assertEqual(
+                    totals["incoming"] - totals["outgoing"],
+                    result["flows"][key][account],
+                )
+
+    def test_account_statement_includes_optional_gross_totals(self):
+        self.data = json.loads(Path("gross.json").read_text())
+        result = statement(self.data, "B", gross=True)
+        self.assertEqual(result["net"]["XLM"], 0)
+        self.assertEqual(
+            result["gross"]["XLM"],
+            {"incoming": 62_500_000, "outgoing": 62_500_000},
+        )

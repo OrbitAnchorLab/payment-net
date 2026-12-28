@@ -1,0 +1,71 @@
+{
+  "_embedded": {
+    "records": [
+      {
+        "type": "payment",
+        "transaction_successful": true,
+        "asset_type": "native",
+        "from": "A",
+        "to": "B",
+        "amount": "5"
+      },
+      {
+        "type": "payment",
+        "transaction_successful": true,
+        "asset_type": "native",
+        "from": "B",
+        "to": "A",
+        "amount": "5"
+      },
+      {
+        "type": "payment",
+        "transaction_successful": true,
+        "asset_type": "native",
+        "from": "B",
+        "to": "B",
+        "amount": "1.25"
+      },
+      {
+        "type": "payment",
+        "transaction_successful": false,
+        "asset_type": "native",
+        "from": "A",
+        "to": "B",
+        "amount": "2"
+      },
+      {
+        "type": "payment",
+        "transaction_successful": true,
+        "asset_type": "credit_alphanum4",
+        "asset_code": "USD",
+        "asset_issuer": "ISSUER1",
+        "from": "A",
+        "to": "B",
+        "to_muxed": "M1",
+        "amount": "1"
+      },
+      {
+        "type": "payment",
+        "transaction_successful": true,
+        "asset_type": "credit_alphanum4",
+        "asset_code": "USD",
+        "asset_issuer": "ISSUER1",
+        "from": "A",
+        "to": "B",
+        "to_muxed": "M2",
+        "amount": "2"
+      },
+      {
+        "type": "payment",
+        "transaction_successful": true,
+        "asset_type": "credit_alphanum4",
+        "asset_code": "USD",
+        "asset_issuer": "ISSUER2",
+        "from": "A",
+        "to": "B",
+        "to_muxed": "M1",
+        "amount": "3"
+      }
+    ]
+  }
+}
