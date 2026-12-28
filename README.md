@@ -95,6 +95,29 @@ An anchor receiving payments for two customers through account B can separate th
 
 Only successful direct payments enter the totals. The skipped count includes other operation types and failed direct payments present in the input. Path payments, account creation, contract events and transaction fees are outside the calculation. A net flow does not establish an ending balance.
 
+## Reconcile expected deposits
+
+Use `--expected-deposits FILE` to compare a local JSON array of expected operation IDs, recipients, asset identities, and decimal amounts with the payment records on stdin. The example runs offline and uses `--muxed` to match the exact recipient identifier. Repeated identical Horizon records count once; unrelated payments are ignored. Missing means the operation ID is absent from the supplied sample, not that it never occurred.
+
+```sh
+python3 report.py --expected-deposits expected-deposits.json --muxed < reconcile-payments.json
+```
+
+The two-deposit example has one match and one mismatch. The second payment has the expected amount but the wrong muxed recipient and issuer-qualified asset, so both differing fields are named.
+
+```json
+{
+  "failed": [],
+  "matched": ["deposit-match"],
+  "mismatched": [
+    {"fields": ["recipient", "asset"], "id": "deposit-mismatch"}
+  ],
+  "missing": []
+}
+```
+
+Failed direct payments are classified as failed even when their other fields agree. Only successful direct `payment` operations are eligible to match; other operation types with an expected ID are mismatched by `type`. Duplicate expected IDs and malformed amounts are rejected. The mode is offline and does not query Horizon.
+
 ## Read Stellar Testnet
 
 ```sh

@@ -1,0 +1,14 @@
+[
+  {
+    "id": "deposit-match",
+    "recipient": "M1",
+    "asset": "USD:ISSUER1",
+    "amount": "1.25"
+  },
+  {
+    "id": "deposit-mismatch",
+    "recipient": "M2",
+    "asset": "USD:ISSUER1",
+    "amount": "2"
+  }
+]

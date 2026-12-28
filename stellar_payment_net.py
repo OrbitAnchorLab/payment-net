@@ -127,6 +127,81 @@ def statement(data, account, muxed=False):
     return {"account": account, "net": assets, "entries": entries}
 
 
+def reconcile(data, expected, muxed=False):
+    if not isinstance(expected, list):
+        raise ValueError("expected an array of deposit expectations")
+
+    normalized = []
+    seen = set()
+    fields = {"id", "recipient", "asset", "amount"}
+    for item in expected:
+        if not isinstance(item, dict) or set(item) != fields:
+            raise ValueError(
+                "each expectation must contain id, recipient, asset and amount"
+            )
+        operation_id = item["id"]
+        recipient = item["recipient"]
+        asset_id = item["asset"]
+        if not isinstance(operation_id, str) or not operation_id.strip():
+            raise ValueError("expected a non-empty operation id")
+        if operation_id in seen:
+            raise ValueError(f"duplicate expected operation id {operation_id}")
+        seen.add(operation_id)
+        if not isinstance(recipient, str) or not recipient.strip():
+            raise ValueError("expected a recipient identifier")
+        if not isinstance(asset_id, str) or not (
+            asset_id == "XLM"
+            or (
+                ":" in asset_id
+                and all(
+                    part and part.strip() == part
+                    for part in asset_id.split(":", 1)
+                )
+            )
+        ):
+            raise ValueError("expected an asset identity such as XLM or CODE:ISSUER")
+        normalized.append(
+            (operation_id, recipient, asset_id, units(item["amount"]))
+        )
+
+    operations = {
+        row["id"]: row for row in unique(records(data)) if row.get("id") is not None
+    }
+    matched, missing, failed, mismatched = [], [], [], []
+    for operation_id, recipient, asset_id, amount in normalized:
+        row = operations.get(operation_id)
+        if row is None:
+            missing.append(operation_id)
+            continue
+        if row["type"] != "payment":
+            mismatched.append({"id": operation_id, "fields": ["type"]})
+            continue
+        if type(row["transaction_successful"]) is not bool:
+            raise ValueError("expected boolean transaction status")
+        if not row["transaction_successful"]:
+            failed.append(operation_id)
+            continue
+
+        actual_recipient = participants(row, muxed)[1]
+        differing = []
+        if actual_recipient != recipient:
+            differing.append("recipient")
+        if asset(row) != asset_id:
+            differing.append("asset")
+        if units(row["amount"]) != amount:
+            differing.append("amount")
+        if differing:
+            mismatched.append({"id": operation_id, "fields": differing})
+        else:
+            matched.append(operation_id)
+    return {
+        "matched": matched,
+        "missing": missing,
+        "failed": failed,
+        "mismatched": mismatched,
+    }
+
+
 def fetch(url):
     with urlopen(url, timeout=20) as response:
         return json.load(response)
@@ -164,11 +239,25 @@ def main():
         "--account",
         help="show one account's entries and net amounts within this sample",
     )
+    parser.add_argument(
+        "--expected-deposits",
+        metavar="FILE",
+        help="reconcile a local expected-deposits JSON list against stdin payments",
+    )
     args = parser.parse_args()
     if args.pages is not None and (
         not (args.testnet or args.mainnet) or not 1 <= args.pages <= 20
     ):
         parser.error("--pages requires --testnet or --mainnet and a value from 1 to 20")
+    if args.expected_deposits is not None and (
+        args.account is not None
+        or args.testnet
+        or args.mainnet
+        or args.pages is not None
+    ):
+        parser.error(
+            "--expected-deposits is offline and cannot use account or network options"
+        )
     try:
         endpoint = (
             URL.replace("horizon-testnet.stellar.org", "horizon.stellar.org")
@@ -180,11 +269,16 @@ def main():
             if args.testnet or args.mainnet
             else json.load(sys.stdin)
         )
-        result = (
-            statement(data, args.account, args.muxed)
-            if args.account is not None
-            else analyze(data, muxed=args.muxed)
-        )
+        if args.expected_deposits is not None:
+            with open(args.expected_deposits, encoding="utf-8") as stream:
+                expected = json.load(stream)
+            result = reconcile(data, expected, muxed=args.muxed)
+        else:
+            result = (
+                statement(data, args.account, args.muxed)
+                if args.account is not None
+                else analyze(data, muxed=args.muxed)
+            )
 
         output = json.dumps(result, indent=2, sort_keys=True)
         if args.save_input:

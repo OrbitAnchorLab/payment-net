@@ -1,0 +1,51 @@
+{
+  "_embedded": {
+    "records": [
+      {
+        "id": "deposit-match",
+        "type": "payment",
+        "transaction_successful": true,
+        "asset_type": "credit_alphanum4",
+        "asset_code": "USD",
+        "asset_issuer": "ISSUER1",
+        "from": "A",
+        "to": "B",
+        "to_muxed": "M1",
+        "amount": "1.25"
+      },
+      {
+        "id": "deposit-match",
+        "type": "payment",
+        "transaction_successful": true,
+        "asset_type": "credit_alphanum4",
+        "asset_code": "USD",
+        "asset_issuer": "ISSUER1",
+        "from": "A",
+        "to": "B",
+        "to_muxed": "M1",
+        "amount": "1.25"
+      },
+      {
+        "id": "deposit-mismatch",
+        "type": "payment",
+        "transaction_successful": true,
+        "asset_type": "credit_alphanum4",
+        "asset_code": "USD",
+        "asset_issuer": "ISSUER2",
+        "from": "A",
+        "to": "B",
+        "to_muxed": "M1",
+        "amount": "2"
+      },
+      {
+        "id": "unrelated",
+        "type": "payment",
+        "transaction_successful": true,
+        "asset_type": "native",
+        "from": "A",
+        "to": "B",
+        "amount": "3"
+      }
+    ]
+  }
+}
