@@ -4,7 +4,7 @@ Reconcile signed flows for successful direct payments by asset and account in un
 
 ## Reconcile a payment account
 
-[Try the interactive demo](https://orbitanchorlab.github.io/.github/#demo/payment-net) · [Contributor task](https://github.com/OrbitAnchorLab/payment-net/issues/1)
+[Try the interactive demo](https://orbitanchorlab.github.io/.github/#demo/payment-net) · [Open issues](https://github.com/OrbitAnchorLab/payment-net/issues)
 
 Select SHOP. Two successful payments leave a net credit of 2.5 XLM (25,000,000 units). The failed payment is excluded.
 
