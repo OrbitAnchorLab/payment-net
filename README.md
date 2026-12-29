@@ -4,7 +4,7 @@ Reconcile signed flows for successful direct payments by asset and account in un
 
 ## Reconcile a payment account
 
-[Try the interactive demo](https://orbitanchorlab.github.io/.github/#demo/payment-net) · [Contributor task](https://github.com/OrbitAnchorLab/payment-net/issues/1)
+[Try the interactive demo](https://orbitanchorlab.github.io/.github/#demo/payment-net) · [Open issues](https://github.com/OrbitAnchorLab/payment-net/issues)
 
 Select SHOP. Two successful payments leave a net credit of 2.5 XLM (25,000,000 units). The failed payment is excluded.
 
@@ -95,9 +95,45 @@ An anchor receiving payments for two customers through account B can separate th
 
 Only successful direct payments enter the totals. The skipped count includes other operation types and failed direct payments present in the input. Path payments, account creation, contract events and transaction fees are outside the calculation. A net flow does not establish an ending balance.
 
+## Add gross inflow and outflow totals
+
+Use `--gross` to add incoming and outgoing amounts beside the signed net flows. The totals use the same asset issuer and account/muxed-identifier keys as `flows`. A self-transfer counts once as incoming and once as outgoing, so it increases gross activity but leaves net unchanged. Failed transfers remain excluded.
+
+```sh
+python3 report.py --gross --muxed < gross.json
+```
+
+In the synthetic sample, A and B exchange equal XLM amounts and B also self-transfers. Their net XLM flows are zero despite gross movement of 50,000,000 units for A and 62,500,000 for B. The failed transfer is skipped. The two USD issuers remain separate, and B's muxed IDs M1 and M2 are reported independently. For each account and asset, incoming minus outgoing equals net.
+
+```json
+{
+  "flows": {
+    "USD:ISSUER1": {"A": -30000000, "M1": 10000000, "M2": 20000000},
+    "USD:ISSUER2": {"A": -30000000, "M1": 30000000},
+    "XLM": {"A": 0, "B": 0}
+  },
+  "gross": {
+    "USD:ISSUER1": {
+      "A": {"incoming": 0, "outgoing": 30000000},
+      "M1": {"incoming": 10000000, "outgoing": 0},
+      "M2": {"incoming": 20000000, "outgoing": 0}
+    },
+    "USD:ISSUER2": {
+      "A": {"incoming": 0, "outgoing": 30000000},
+      "M1": {"incoming": 30000000, "outgoing": 0}
+    },
+    "XLM": {
+      "A": {"incoming": 50000000, "outgoing": 50000000},
+      "B": {"incoming": 62500000, "outgoing": 62500000}
+    }
+  },
+  "skipped": 1
+}
+```
+
 ## Reconcile expected deposits
 
-Use `--expected-deposits FILE` to compare a local JSON array of expected operation IDs, recipients, asset identities, and decimal amounts with the payment records on stdin. The example runs offline and uses `--muxed` to match the exact recipient identifier. Repeated identical Horizon records count once; unrelated payments are ignored. Missing means the operation ID is absent from the supplied sample, not that it never occurred.
+Use `--expected-deposits FILE` to compare a local JSON array of expected operation IDs, recipients, asset identities, and decimal amounts with the payment records on stdin. The example runs offline and uses `--muxed` to match the exact recipient identifier. Repeated identical Horizon records count once. Unrelated payments are ignored. Missing means the operation ID is absent from the supplied sample.
 
 ```sh
 python3 report.py --expected-deposits expected-deposits.json --muxed < reconcile-payments.json
@@ -116,7 +152,7 @@ The two-deposit example has one match and one mismatch. The second payment has t
 }
 ```
 
-Failed direct payments are classified as failed even when their other fields agree. Only successful direct `payment` operations are eligible to match; other operation types with an expected ID are mismatched by `type`. Duplicate expected IDs and malformed amounts are rejected. The mode is offline and does not query Horizon.
+Failed direct payments are classified as failed even when their other fields agree. Only successful direct `payment` operations are eligible to match. Other operation types with an expected ID are mismatched by `type`. Duplicate expected IDs and malformed amounts are rejected. Use `XLM` or `CODE:ISSUER` for the asset. This offline report cannot be combined with `--account`, `--gross` or network options.
 
 ## Read Stellar Testnet
 
