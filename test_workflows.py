@@ -133,3 +133,88 @@ class WorkflowTests(unittest.TestCase):
             result["gross"]["XLM"],
             {"incoming": 62_500_000, "outgoing": 62_500_000},
         )
+
+    def test_expected_deposit_reconciliation(self):
+        self.data = json.loads(Path("reconcile-payments.json").read_text())
+        result = self.cli(
+            "--muxed", "--expected-deposits", "expected-deposits.json"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            json.loads(result.stdout),
+            {
+                "matched": ["deposit-match"],
+                "missing": [],
+                "failed": [],
+                "mismatched": [
+                    {"id": "deposit-mismatch", "fields": ["recipient", "asset"]}
+                ],
+            },
+        )
+
+    def test_expected_deposit_failed_and_missing(self):
+        data = json.loads(Path("reconcile-payments.json").read_text())
+        data["_embedded"]["records"].append(
+            {
+                "id": "deposit-failed",
+                "type": "payment",
+                "transaction_successful": False,
+                "asset_type": "credit_alphanum4",
+                "asset_code": "USD",
+                "asset_issuer": "ISSUER1",
+                "from": "A",
+                "to": "B",
+                "to_muxed": "M1",
+                "amount": "1.25",
+            }
+        )
+        result = report.reconcile(
+            data,
+            [
+                {
+                    "id": "deposit-failed",
+                    "recipient": "M1",
+                    "asset": "USD:ISSUER1",
+                    "amount": "1.25",
+                },
+                {
+                    "id": "not-in-sample",
+                    "recipient": "M1",
+                    "asset": "USD:ISSUER1",
+                    "amount": "1.25",
+                },
+            ],
+            muxed=True,
+        )
+        self.assertEqual(result["failed"], ["deposit-failed"])
+        self.assertEqual(result["missing"], ["not-in-sample"])
+
+    def test_expected_deposit_validation_and_muxed_matching(self):
+        self.data = json.loads(Path("reconcile-payments.json").read_text())
+        expected = json.loads(Path("expected-deposits.json").read_text())
+        without_muxed = report.reconcile(self.data, expected)
+        self.assertIn("recipient", without_muxed["mismatched"][0]["fields"])
+        with self.assertRaisesRegex(ValueError, "duplicate expected"):
+            report.reconcile(self.data, [expected[0], expected[0]], muxed=True)
+        malformed = [dict(expected[0], amount="1e3")]
+        with self.assertRaises(ValueError):
+            report.reconcile(self.data, malformed, muxed=True)
+
+    def test_expected_deposits_reject_incompatible_options(self):
+        for args in (("--gross",), ("--account", "A"), ("--testnet",), ("--mainnet",)):
+            with self.subTest(args=args):
+                result = self.cli("--expected-deposits", "expected-deposits.json", *args)
+                self.assertEqual(result.returncode, 2)
+                self.assertFalse(result.stdout)
+                self.assertIn("--expected-deposits", result.stderr)
+
+    def test_expected_deposit_asset_and_exact_amount(self):
+        data = json.loads(Path("reconcile-payments.json").read_text())
+        deposit = json.loads(Path("expected-deposits.json").read_text())[0]
+        for asset in ("USD:A:B", "USD:", ":ISSUER1"):
+            with self.subTest(asset=asset), self.assertRaisesRegex(ValueError, "asset"):
+                report.reconcile(data, [dict(deposit, asset=asset)])
+        result = report.reconcile(data, [dict(deposit, amount="1.2500001")], muxed=True)
+        self.assertEqual(
+            result["mismatched"], [{"id": deposit["id"], "fields": ["amount"]}]
+        )
